@@ -1,5 +1,5 @@
-# 统一换行符由 Git 自动处理
-* text=auto
+# 统一换行符由 Git 自动处理（仓库内统一 LF）
+* text=auto eol=lf
 
 # 二进制资源
 *.png binary
