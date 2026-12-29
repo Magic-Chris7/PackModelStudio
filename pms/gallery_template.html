@@ -147,7 +147,7 @@ main{padding:18px 0 30px;min-height:60vh}
 @keyframes pop{from{transform:translateY(14px) scale(.97);opacity:0}}
 .mprev{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 20px 22px;
   background:radial-gradient(circle at 50% 42%,#272c48 0%,#181b2d 66%,#111320 100%);border-right:1px solid #282c48;min-height:330px}
-.mprev .frame{width:min(300px,74%);aspect-ratio:1/1;display:grid;place-items:center;position:relative}
+.mprev .frame{flex:1 1 auto;width:100%;min-height:0;display:grid;place-items:center;position:relative}
 .mprev img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 18px 26px rgba(0,0,0,.55));cursor:pointer;transition:transform .2s}
 .mprev img:hover{transform:scale(1.04)}
 .mprev .frame canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
@@ -548,11 +548,11 @@ function initGL(){
   try{ gl = cv.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:false}) || cv.getContext('experimental-webgl'); }catch(e){ gl = null; }
   if(!gl) return false;
   const vs = 'attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aNrm;attribute float aShade;'
-    + 'uniform mat3 uRot;uniform vec3 uCenter;uniform float uScale;uniform float uZ;uniform vec3 uLight;'
+    + 'uniform mat3 uRot;uniform vec3 uCenter;uniform float uScale;uniform float uZ;uniform float uAspect;uniform vec3 uLight;'
     + 'varying vec2 vUV;varying float vBr;'
     + 'void main(){vec3 p=aPos/16.0-uCenter;vec3 pv=uRot*p;vec3 nv=uRot*aNrm;'
     + 'float d=max(dot(nv,uLight),0.0);vBr=mix(1.0,0.46+0.54*d,clamp(aShade,0.0,1.0));'
-    + 'vUV=aUV;gl_Position=vec4(pv.xy*uScale,-pv.z*uZ,1.0);}';
+    + 'vUV=aUV;gl_Position=vec4(pv.x*uScale/uAspect,pv.y*uScale,-pv.z*uZ,1.0);}';
   const fs = 'precision mediump float;uniform sampler2D uTex;varying vec2 vUV;varying float vBr;'
     + 'void main(){vec4 c=texture2D(uTex,vUV);if(c.a<0.39)discard;gl_FragColor=vec4(c.rgb*vBr,1.0);}';
   function sh(type, src){
@@ -569,6 +569,7 @@ function initGL(){
     aNrm: gl.getAttribLocation(prog, 'aNrm'), aShade: gl.getAttribLocation(prog, 'aShade'),
     uRot: gl.getUniformLocation(prog, 'uRot'), uCenter: gl.getUniformLocation(prog, 'uCenter'),
     uScale: gl.getUniformLocation(prog, 'uScale'), uZ: gl.getUniformLocation(prog, 'uZ'),
+    uAspect: gl.getUniformLocation(prog, 'uAspect'),
     uLight: gl.getUniformLocation(prog, 'uLight'), uTex: gl.getUniformLocation(prog, 'uTex'),
   });
   glState.ok = true;
@@ -698,7 +699,9 @@ function draw3D(){
   gl.useProgram(glState.prog);
   gl.uniformMatrix3fv(glState.uRot, false, rotMat3(VIEW3.pitch, VIEW3.yaw, VIEW3.roll));
   gl.uniform3f(glState.uCenter, model.center[0], model.center[1], model.center[2]);
-  gl.uniform1f(glState.uScale, 0.94 * VIEW3.zoom / model.radius);
+  const aspect = w / h;
+  gl.uniform1f(glState.uAspect, aspect);
+  gl.uniform1f(glState.uScale, 0.94 * VIEW3.zoom / model.radius * Math.min(1, aspect));
   gl.uniform1f(glState.uZ, 1 / (2 * model.radius));
   gl.uniform3f(glState.uLight, LIGHT_V[0], LIGHT_V[1], LIGHT_V[2]);
   gl.uniform1i(glState.uTex, 0);

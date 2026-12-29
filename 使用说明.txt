@@ -1,4 +1,4 @@
-PackModelStudio v1.2 使用说明
+PackModelStudio v1.2.1 使用说明
 ================================
 
 把 Minecraft 资源包模型渲染成「3D / 2D 模型图鉴 HTML」的小工具。
