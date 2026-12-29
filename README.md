@@ -13,6 +13,7 @@ Windows 单文件 `PackModelStudio.exe`：免 Python、免依赖、不联网，�
 - **动态模型**：带 `.png.mcmeta` 帧动画的贴图输出 8 帧循环 WebP。
 - **语义分类**：物品 / 方块 / 实体 / 场景 / 特效 / 界面 / 其他，可与类型、资源包、搜索叠加筛选。
 - **单文件图鉴**：图片与数据全部 base64 内嵌；带搜索、筛选、排序、详情弹窗、快捷键。
+- **360° 旋转**：详情弹窗内 3D 模型可拖动旋转、滚轮缩放、双击复位（WebGL；动画模型可切回动画）。
 - **日期命名**：每次新建 `<名称>_模型图鉴_YYYY-MM-DD_HHMM.html`，重名自动加 `_2`…
 - **原版贴图兜底**：扫描本机 `.minecraft/versions` 的原版 jar（可选）。
 
@@ -109,6 +110,7 @@ python build.py        # 产物：dist/PackModelStudio.exe（约 28 MB）
 plan 列表（每模型一条）
    │ geometry.py   模型 JSON → 四边形（元素/面旋转、自动 UV、光照法线）
    │ raster.py     numpy 软件光栅（z-buffer + 2× 超采样）；2D 走 layer 叠加
+   │ mesh.py       3D 网格压缩为二进制，供图鉴详情页 WebGL 旋转查看
    │ render_worker.py 多进程 worker（失败回退单进程）
    ▼
 缩略图 WebP（160px）+ 动画 WebP（148px）
@@ -134,6 +136,7 @@ PackModelStudio/
    ├─ textures.py          贴图索引与动画帧
    ├─ geometry.py          模型 → 几何四边形
    ├─ raster.py            软件光栅与 2D 合成
+   ├─ mesh.py              WebGL 旋转查看用的网格/贴图压缩
    ├─ gather.py            模型收集、分类、合并
    ├─ taxonomy.py          语义分类规则
    ├─ render_worker.py     多进程渲染 worker
@@ -149,6 +152,7 @@ PackModelStudio/
 - 离线预览渲染，非游戏内渲染：固定方向光 + 简化透明排序，观感与游戏略有差异。
 - 仅支持 Java 版资源包格式；基岩版不适用。
 - 模型引用原版贴图且本机无原版 jar 时，可能缺贴图。
+- 详情页 3D 旋转依赖 WebGL；不支持时自动退回静态图。
 - 不启动游戏或服务端；EXE 未签名，首次运行可能被 SmartScreen 提示。
 
 ## 许可

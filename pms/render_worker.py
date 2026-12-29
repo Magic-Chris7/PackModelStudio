@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Worker-process rendering of one entry (static thumbnail + optional animated loop)."""
-import io
 import os
 
 from .geometry import build_quads
+from .mesh import encode_mesh
 from .raster import render_quads, render_sprite
 from .sources import make_pack
 from .textures import TexStore
@@ -18,22 +18,27 @@ def init_worker(cfg):
     _CTX['tex'] = tex
     _CTX['cfg'] = cfg
     _CTX['quads'] = {}
+    _CTX['mesh_ids'] = cfg.get('mesh_tex_ids') or {}
+
+
+def _quads(plan):
+    """Cached (quads, rot) for a 3D/cube plan; quads is None if nothing renders."""
+    key = plan['idx']
+    cached = _CTX['quads'].get(key)
+    if cached is None:
+        quads, rot = build_quads(plan['models'], _CTX['tex'], strict=True)
+        cached = (quads or None, plan.get('rot') or rot)
+        _CTX['quads'][key] = cached
+    return cached
 
 
 def _render(plan, tick, size, pad):
     tex = _CTX['tex']
     if plan['kind'] == '2d':
         return render_sprite(plan['layers'], tex, size, size, tick=tick, pad=max(6, pad // 2), fill=0.88)
-    key = plan['idx']
-    cached = _CTX['quads'].get(key)
-    if cached is None:
-        quads, rot = build_quads(plan['models'], tex, strict=True)
-        if not quads:
-            _CTX['quads'][key] = (None, rot)
-            return None
-        cached = (quads, plan.get('rot') or rot)
-        _CTX['quads'][key] = cached
-    quads, rot = cached
+    quads, rot = _quads(plan)
+    if not quads:
+        return None
     return render_quads(quads, rot, tex, size, size, tick=tick, ss=2, pad=pad)
 
 
@@ -68,6 +73,19 @@ def work(plan):
                 frames[0].save(ap, 'WEBP', save_all=True, append_images=frames[1:], duration=delay, loop=0,
                                quality=cfg['anim_q'], method=4, minimize_size=True)
             res['has_anim'] = os.path.exists(ap)
+        if cfg.get('want_mesh') and plan['kind'] != '2d':
+            try:
+                quads, rot = _quads(plan)
+                data = encode_mesh(quads, _CTX['mesh_ids']) if quads else None
+                if data:
+                    mp = os.path.join(temp, 'mesh', '%d.bin' % idx)
+                    with open(mp, 'wb') as f:
+                        f.write(data)
+                    res['mesh'] = 1
+                    res['mtex'] = sorted(set(q['tk'] for q in quads))
+                    res['rot'] = [float(x) for x in rot]
+            except Exception:
+                pass
     except Exception as e:  # noqa
         res['err'] = '%s: %s' % (type(e).__name__, e)
     return res

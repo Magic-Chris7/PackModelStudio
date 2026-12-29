@@ -12,6 +12,7 @@ import time
 from datetime import datetime
 
 from .gather import gather
+from .mesh import encode_tex_uri
 from .render_worker import init_worker, work
 from .sources import SourceError, make_pack
 from .taxonomy import CATS as _CATS, CAT_LABEL as _CAT_LABEL
@@ -200,6 +201,9 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
     tmpdir = tempfile.mkdtemp(prefix='pms_')
     os.makedirs(os.path.join(tmpdir, 'static'), exist_ok=True)
     os.makedirs(os.path.join(tmpdir, 'anim'), exist_ok=True)
+    os.makedirs(os.path.join(tmpdir, 'mesh'), exist_ok=True)
+    mesh_tex_keys = sorted({k for p in plans if p['kind'] != '2d' for k in (p.get('texs') or [])})
+    mesh_tex_ids = {k: i for i, k in enumerate(mesh_tex_keys)}
     cfg = {
         'sources': [[n, p] for n, p in sources],
         'vanilla': vanilla,
@@ -212,6 +216,8 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
         'anim_q': int(opt.get('anim_q', 48)),
         'anim_frames': int(opt.get('anim_frames', 8)),
         'want_anim': bool(opt.get('anim', True)),
+        'want_mesh': True,
+        'mesh_tex_ids': mesh_tex_ids,
         'workers': int(opt.get('workers', 0) or 0),
     }
     try:
@@ -224,6 +230,8 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
         raw_rows = []
         thumbs = [None] * len(plans)
         anims = {}
+        mesh_data = {}
+        mesh_used = set()
         failed = []
         n_anim_files = 0
         for plan in plans:
@@ -242,6 +250,12 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
             if has_anim:
                 anims[i] = 'data:image/webp;base64,' + _b64_file(ap)
                 n_anim_files += 1
+            mp = os.path.join(tmpdir, 'mesh', '%d.bin' % i)
+            if res.get('mesh') and os.path.exists(mp):
+                rot = res.get('rot') or [22.5, 135.0, 0.0]
+                mesh_data[str(i)] = [_b64_file(mp), round(float(rot[0]), 2),
+                                     round(float(rot[1]), 2), round(float(rot[2]), 2)]
+                mesh_used.update(res.get('mtex') or [])
             via = _fmt_via(plan.get('via') or [])
             row = [
                 i, plan['pack'], KIND_NO[plan['kind']], plan['name'], plan['id'],
@@ -260,6 +274,16 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
 
         if not raw_rows:
             raise SourceError('所有模型渲染失败')
+
+        mesh_tex = {}
+        for k in sorted(mesh_used, key=lambda x: mesh_tex_ids.get(x, 0)):
+            if k in mesh_tex_ids:
+                try:
+                    uri = encode_tex_uri(tex, k)
+                except Exception:
+                    uri = None
+                if uri:
+                    mesh_tex[str(mesh_tex_ids[k])] = uri
 
         pack_meta = []
         for i, pk in enumerate(packs):
@@ -294,7 +318,8 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
         out = tpl
         for k, v in (('__TITLE__', title), ('__SUBTITLE__', subtitle), ('__EYEBROW__', eyebrow),
                      ('__GENINFO__', geninfo), ('__PACKS__', jd(pack_meta)), ('__MODELS__', jd(raw_rows)),
-                     ('__THUMBS__', jd(thumbs)), ('__ANIMS__', jd(anims))):
+                     ('__THUMBS__', jd(thumbs)), ('__ANIMS__', jd(anims)),
+                     ('__MESH__', jd(mesh_data)), ('__MESHTEX__', jd(mesh_tex))):
             out = out.replace(k, v)
 
         # ---- write output ----

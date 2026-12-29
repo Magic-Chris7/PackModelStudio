@@ -150,6 +150,10 @@ main{padding:18px 0 30px;min-height:60vh}
 .mprev .frame{width:min(300px,74%);aspect-ratio:1/1;display:grid;place-items:center;position:relative}
 .mprev img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 18px 26px rgba(0,0,0,.55));cursor:pointer;transition:transform .2s}
 .mprev img:hover{transform:scale(1.04)}
+.mprev .frame canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.mprev .frame canvas:active{cursor:grabbing}
+.m3dtog{position:absolute;right:10px;top:10px;height:26px;padding:0 10px;border-radius:8px;border:1px solid #343a60;background:rgba(15,17,28,.78);color:var(--mut);font-size:11.5px;font-weight:600;z-index:2}
+.m3dtog:hover{color:#fff;border-color:#4a5180}
 .mprev .mhint{position:absolute;bottom:14px;left:8px;right:8px;text-align:center;color:var(--dim);font-size:11.5px}
 .mprev .pk-tag{position:absolute;left:14px;top:14px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--pc);background:rgba(10,11,19,.7);border:1px solid color-mix(in srgb,var(--pc) 50%,transparent);padding:4px 9px;border-radius:8px;max-width:70%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mprev .pk-tag i{width:6px;height:6px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);flex:none}
@@ -258,7 +262,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
   <div class="wrap">
     <div><b>生成信息</b>：__GENINFO__<br>
     识别规则：含 <code>elements</code> → 3D 模型；父级 <code>block/*</code> → 3D 方块；<code>layer0..N</code> → 2D 贴图；动态模型取 8 帧循环。</div>
-    <div><b>操作</b>：点击卡片看详情；<code>←</code> <code>→</code> 切换，<code>Esc</code> 关闭，<code>/</code> 搜索。</div>
+    <div><b>操作</b>：点击卡片看详情（3D 模型可拖动旋转 / 滚轮缩放 / 双击复位）；<code>←</code> <code>→</code> 切换，<code>Esc</code> 关闭，<code>/</code> 搜索。</div>
   </div>
 </footer>
 
@@ -267,7 +271,8 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
     <button class="mclose" id="mclose" aria-label="关闭">✕</button>
     <div class="mprev" id="mprev">
       <span class="pk-tag" id="mpk"><i></i><span></span></span>
-      <div class="frame"><img id="mimg" alt=""></div>
+      <div class="frame"><img id="mimg" alt=""><canvas id="mgl" hidden></canvas></div>
+      <button class="m3dtog" id="mtog" hidden></button>
       <div class="mhint" id="mhint"></div>
     </div>
     <div class="minfo">
@@ -292,6 +297,8 @@ const PACKS = __PACKS__;
 const RAW = __MODELS__;
 const THUMBS = __THUMBS__;
 const ANIMS = __ANIMS__;
+const MESH = __MESH__;
+const MESHTEX = __MESHTEX__;
 </script>
 <script>
 (function(){
@@ -524,8 +531,215 @@ window.addEventListener('keydown', e=>{
 
 // modal
 const modal=$('#modal');
-function openModal(idx){ curModal=idx; renderModal(idx); modal.classList.add('open'); document.body.style.overflow='hidden'; }
+function openModal(idx){ curModal=idx; modal.classList.add('open'); document.body.style.overflow='hidden'; renderModal(idx); scheduleDraw(); }
 function closeModal(){ modal.classList.remove('open'); document.body.style.overflow=''; curModal=null; }
+// ---- 3D rotate viewer (WebGL) ----
+const glState = {tried:false, ok:false, gl:null, canvas:null, prog:null, texs:{}, models:{}};
+let VIEW3 = null, drag = null, glRaf = 0;
+const LIGHT_V = (function(){ const v=[-0.36,0.55,0.75]; const l=Math.hypot(v[0],v[1],v[2]); return v.map(x=>x/l); })();
+
+function initGL(){
+  if(glState.tried) return glState.ok;
+  glState.tried = true;
+  const cv = document.getElementById('mgl');
+  if(!cv) return false;
+  let gl = null;
+  try{ gl = cv.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:false}) || cv.getContext('experimental-webgl'); }catch(e){ gl = null; }
+  if(!gl) return false;
+  const vs = 'attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aNrm;attribute float aShade;'
+    + 'uniform mat3 uRot;uniform vec3 uCenter;uniform float uScale;uniform float uZ;uniform vec3 uLight;'
+    + 'varying vec2 vUV;varying float vBr;'
+    + 'void main(){vec3 p=aPos/16.0-uCenter;vec3 pv=uRot*p;vec3 nv=uRot*aNrm;'
+    + 'float d=max(dot(nv,uLight),0.0);vBr=mix(1.0,0.46+0.54*d,clamp(aShade,0.0,1.0));'
+    + 'vUV=aUV;gl_Position=vec4(pv.xy*uScale,-pv.z*uZ,1.0);}';
+  const fs = 'precision mediump float;uniform sampler2D uTex;varying vec2 vUV;varying float vBr;'
+    + 'void main(){vec4 c=texture2D(uTex,vUV);if(c.a<0.39)discard;gl_FragColor=vec4(c.rgb*vBr,1.0);}';
+  function sh(type, src){
+    const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+    return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null;
+  }
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if(!v || !f) return false;
+  const prog = gl.createProgram(); gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+  Object.assign(glState, {
+    gl, canvas:cv, prog,
+    aPos: gl.getAttribLocation(prog, 'aPos'), aUV: gl.getAttribLocation(prog, 'aUV'),
+    aNrm: gl.getAttribLocation(prog, 'aNrm'), aShade: gl.getAttribLocation(prog, 'aShade'),
+    uRot: gl.getUniformLocation(prog, 'uRot'), uCenter: gl.getUniformLocation(prog, 'uCenter'),
+    uScale: gl.getUniformLocation(prog, 'uScale'), uZ: gl.getUniformLocation(prog, 'uZ'),
+    uLight: gl.getUniformLocation(prog, 'uLight'), uTex: gl.getUniformLocation(prog, 'uTex'),
+  });
+  glState.ok = true;
+  return true;
+}
+
+function rotMat3(pitch, yaw, roll){
+  const d = Math.PI / 180;
+  function rx(a){ const c=Math.cos(a), s=Math.sin(a); return [1,0,0, 0,c,-s, 0,s,c]; }
+  function ry(a){ const c=Math.cos(a), s=Math.sin(a); return [c,0,s, 0,1,0, -s,0,c]; }
+  function rz(a){ const c=Math.cos(a), s=Math.sin(a); return [c,-s,0, s,c,0, 0,0,1]; }
+  function mul(a,b){
+    const o = new Array(9);
+    for(let i=0;i<3;i++) for(let j=0;j<3;j++) o[i*3+j] = a[i*3]*b[j] + a[i*3+1]*b[3+j] + a[i*3+2]*b[6+j];
+    return o;
+  }
+  const r = mul(mul(rx(pitch*d), ry(yaw*d)), rz(roll*d));
+  return new Float32Array([r[0],r[3],r[6], r[1],r[4],r[7], r[2],r[5],r[8]]);
+}
+
+function buildModel(idx){
+  const md = MESH[idx]; if(!md) return null;
+  const gl = glState.gl;
+  const raw = atob(md[0]); const n = raw.length; const bytes = new Uint8Array(n);
+  for(let i=0;i<n;i++) bytes[i] = raw.charCodeAt(i);
+  const dv = new DataView(bytes.buffer);
+  let o = 0; const ng = dv.getUint16(o, true); o += 2;
+  let minx=1e9, miny=1e9, minz=1e9, maxx=-1e9, maxy=-1e9, maxz=-1e9;
+  const groups = [];
+  for(let g=0; g<ng; g++){
+    const tid = dv.getUint16(o, true), nq = dv.getUint32(o + 2, true); o += 6;
+    const start = o, end = o + nq * 56;
+    for(let k=0; k<nq*4; k++){
+      const off = start + k*14;
+      const x = dv.getInt16(off, true)/16, y = dv.getInt16(off+2, true)/16, z = dv.getInt16(off+4, true)/16;
+      if(x<minx) minx=x; if(x>maxx) maxx=x;
+      if(y<miny) miny=y; if(y>maxy) maxy=y;
+      if(z<minz) minz=z; if(z>maxz) maxz=z;
+    }
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, bytes.subarray(start, end), gl.STATIC_DRAW);
+    const idxs = new Uint16Array(nq*6);
+    for(let q=0; q<nq; q++){ const b=q*4, p=q*6; idxs[p]=b; idxs[p+1]=b+1; idxs[p+2]=b+2; idxs[p+3]=b; idxs[p+4]=b+2; idxs[p+5]=b+3; }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxs, gl.STATIC_DRAW);
+    groups.push({tid, nq, vb, ib});
+    o = end;
+  }
+  const cx=(minx+maxx)/2, cy=(miny+maxy)/2, cz=(minz+maxz)/2;
+  const radius = 0.5*Math.hypot(maxx-minx, maxy-miny, maxz-minz) || 1;
+  return {groups, center:[cx,cy,cz], radius, rot:[md[1],md[2],md[3]]};
+}
+
+function getTex(tid, forIdx){
+  const cache = glState.texs;
+  if(cache[tid]) return cache[tid];
+  const entry = {ready:false, failed:false, tex:null};
+  cache[tid] = entry;
+  const uri = MESHTEX[String(tid)];
+  if(!uri){ entry.failed = true; entry.ready = true; return entry; }
+  const img = new Image();
+  img.onload = ()=>{
+    try{
+      const gl = glState.gl; const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      entry.tex = t; entry.ready = true;
+    }catch(e){ entry.failed = true; entry.ready = true; }
+    if(VIEW3 && !VIEW3.animMode && VIEW3.idx===forIdx) scheduleDraw();
+  };
+  img.onerror = ()=>{ entry.failed = true; entry.ready = true; };
+  img.src = uri;
+  return entry;
+}
+
+function draw3D(){
+  if(!glState.ok || !VIEW3 || VIEW3.animMode) return;
+  const gl = glState.gl, cv = glState.canvas;
+  const rect = cv.getBoundingClientRect();
+  if(rect.width < 2 || rect.height < 2) return;
+  const model = glState.models[VIEW3.idx] || (glState.models[VIEW3.idx] = buildModel(VIEW3.idx));
+  if(!model || !model.groups.length) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(rect.width*dpr)), h = Math.max(1, Math.round(rect.height*dpr));
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0); gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+  gl.useProgram(glState.prog);
+  gl.uniformMatrix3fv(glState.uRot, false, rotMat3(VIEW3.pitch, VIEW3.yaw, VIEW3.roll));
+  gl.uniform3f(glState.uCenter, model.center[0], model.center[1], model.center[2]);
+  gl.uniform1f(glState.uScale, 0.94 * VIEW3.zoom / model.radius);
+  gl.uniform1f(glState.uZ, 1 / (2 * model.radius));
+  gl.uniform3f(glState.uLight, LIGHT_V[0], LIGHT_V[1], LIGHT_V[2]);
+  gl.uniform1i(glState.uTex, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  for(const g of model.groups){
+    const t = getTex(g.tid, VIEW3.idx);
+    if(!t.tex) continue;
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.bindBuffer(gl.ARRAY_BUFFER, g.vb);
+    gl.enableVertexAttribArray(glState.aPos); gl.vertexAttribPointer(glState.aPos, 3, gl.SHORT, false, 14, 0);
+    gl.enableVertexAttribArray(glState.aUV); gl.vertexAttribPointer(glState.aUV, 2, gl.UNSIGNED_SHORT, true, 14, 6);
+    gl.enableVertexAttribArray(glState.aNrm); gl.vertexAttribPointer(glState.aNrm, 3, gl.BYTE, true, 14, 10);
+    gl.enableVertexAttribArray(glState.aShade); gl.vertexAttribPointer(glState.aShade, 1, gl.UNSIGNED_BYTE, false, 14, 13);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
+    gl.drawElements(gl.TRIANGLES, g.nq*6, gl.UNSIGNED_SHORT, 0);
+  }
+}
+
+function scheduleDraw(){
+  if(glRaf) return;
+  glRaf = requestAnimationFrame(()=>{ glRaf = 0; draw3D(); });
+}
+
+(function bind3DEvents(){
+  const cv = document.getElementById('mgl');
+  if(!cv) return;
+  cv.addEventListener('pointerdown', e=>{
+    if(!VIEW3 || VIEW3.animMode) return;
+    drag = {x:e.clientX, y:e.clientY};
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  cv.addEventListener('pointermove', e=>{
+    if(!drag || !VIEW3) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    VIEW3.yaw += dx * 0.55;
+    VIEW3.pitch = Math.max(-89.5, Math.min(89.5, VIEW3.pitch + dy * 0.55));
+    scheduleDraw();
+  });
+  const endDrag = e=>{ drag = null; try{ cv.releasePointerCapture(e.pointerId); }catch(_){} };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('wheel', e=>{
+    if(!VIEW3 || VIEW3.animMode) return;
+    e.preventDefault();
+    VIEW3.zoom = Math.max(0.55, Math.min(4, VIEW3.zoom * Math.exp(-e.deltaY * 0.0012)));
+    scheduleDraw();
+  }, {passive:false});
+  cv.addEventListener('dblclick', ()=>{
+    if(!VIEW3) return;
+    VIEW3.pitch = VIEW3.home[0]; VIEW3.yaw = VIEW3.home[1]; VIEW3.roll = VIEW3.home[2]; VIEW3.zoom = 1;
+    scheduleDraw();
+  });
+  window.addEventListener('resize', scheduleDraw);
+})();
+$('#mtog').addEventListener('click', ()=>{
+  const m = byIdx[curModal]; if(!m || !VIEW3) return;
+  const img = $('#mimg'), cv = $('#mgl');
+  if(!VIEW3.animMode){
+    if(!(m.anim && ANIMS[m.idx])) return;
+    VIEW3.animMode = true;
+    cv.hidden = true; img.style.display = '';
+    img.src = ANIMS[m.idx]; img.dataset.playing = '1'; img.dataset.anim = '1';
+    $('#mhint').textContent = '循环动画 · ' + m.frames + ' 帧 · 周期 ' + m.period + ' tick · 点击暂停';
+    $('#mtog').textContent = '3D 旋转';
+  } else {
+    VIEW3.animMode = false;
+    cv.hidden = false; img.style.display = 'none';
+    $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位';
+    $('#mtog').textContent = '播放动画';
+    draw3D();
+  }
+});
+
 function renderModal(idx){
   const m=byIdx[idx]; if(!m) return;
   const p=PACKS[m.pack]||{color:'#888',title:'?',file:''};
@@ -533,12 +747,27 @@ function renderModal(idx){
   const pkt=$('#mpk'); pkt.style.setProperty('--pc', p.color);
   pkt.querySelector('span').textContent = p.file+' · '+p.title;
   const anim = m.anim && ANIMS[m.idx];
-  const img=$('#mimg');
-  img.src = anim ? ANIMS[m.idx] : THUMBS[m.idx];
-  img.dataset.playing='1'; img.dataset.anim = anim?'1':'0';
-  img.title = anim ? '点击暂停 / 播放' : '';
-  $('#mhint').textContent = anim ? ('循环动画 · '+m.frames+' 帧 · 周期 '+m.period+' tick · 点击暂停')
-    : (m.kind===2 ? '2D 贴图' : '3D 模型');
+  const img=$('#mimg'), cv=$('#mgl'), tog=$('#mtog');
+  const md = (m.kind===0 || m.kind===1) ? MESH[m.idx] : null;
+  const can3d = !!md && initGL();
+  drag = null;
+  if(can3d){
+    VIEW3 = {idx:m.idx, pitch:+md[1], yaw:+md[2], roll:+md[3], home:[+md[1],+md[2],+md[3]], zoom:1, animMode:false};
+    cv.hidden = false; img.style.display = 'none';
+    img.dataset.anim = anim ? '1' : '0';
+    $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位';
+    tog.hidden = !anim; tog.textContent = '播放动画';
+    draw3D();
+  } else {
+    VIEW3 = null;
+    cv.hidden = true; img.style.display = '';
+    img.src = anim ? ANIMS[m.idx] : THUMBS[m.idx];
+    img.dataset.playing='1'; img.dataset.anim = anim?'1':'0';
+    img.title = anim ? '点击暂停 / 播放' : '';
+    $('#mhint').textContent = anim ? ('循环动画 · '+m.frames+' 帧 · 周期 '+m.period+' tick · 点击暂停')
+      : (m.kind===2 ? '2D 贴图' : '3D 模型');
+    tog.hidden = true;
+  }
   $('#mtitle').textContent = m.name;
   $('#mid').textContent = m.id;
   const tags=[];
