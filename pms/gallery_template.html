@@ -299,6 +299,7 @@ const THUMBS = __THUMBS__;
 const ANIMS = __ANIMS__;
 const MESH = __MESH__;
 const MESHTEX = __MESHTEX__;
+const MESHTEXANIM = __MESHTEXANIM__;
 </script>
 <script>
 (function(){
@@ -532,7 +533,7 @@ window.addEventListener('keydown', e=>{
 // modal
 const modal=$('#modal');
 function openModal(idx){ curModal=idx; modal.classList.add('open'); document.body.style.overflow='hidden'; renderModal(idx); scheduleDraw(); }
-function closeModal(){ modal.classList.remove('open'); document.body.style.overflow=''; curModal=null; }
+function closeModal(){ modal.classList.remove('open'); document.body.style.overflow=''; curModal=null; VIEW3=null; }
 // ---- 3D rotate viewer (WebGL) ----
 const glState = {tried:false, ok:false, gl:null, canvas:null, prog:null, texs:{}, models:{}};
 let VIEW3 = null, drag = null, glRaf = 0;
@@ -624,37 +625,69 @@ function buildModel(idx){
 function getTex(tid, forIdx){
   const cache = glState.texs;
   if(cache[tid]) return cache[tid];
-  const entry = {ready:false, failed:false, tex:null};
+  const entry = {ready:false, failed:false, tex:null, texs:[], frames:0, period:0};
   cache[tid] = entry;
-  const uri = MESHTEX[String(tid)];
-  if(!uri){ entry.failed = true; entry.ready = true; return entry; }
-  const img = new Image();
-  img.onload = ()=>{
-    try{
-      const gl = glState.gl; const t = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      entry.tex = t; entry.ready = true;
-    }catch(e){ entry.failed = true; entry.ready = true; }
-    if(VIEW3 && !VIEW3.animMode && VIEW3.idx===forIdx) scheduleDraw();
+  const anim = MESHTEXANIM[String(tid)];
+  let uris = null;
+  if(anim && anim.f && anim.f.length > 1){
+    uris = anim.f;
+    entry.frames = uris.length;
+    entry.period = Math.max(50, (+anim.p || 1) * 50);
+  } else if(MESHTEX[String(tid)]){
+    uris = [MESHTEX[String(tid)]];
+    entry.frames = 1;
+  }
+  if(!uris){ entry.failed = true; entry.ready = true; return entry; }
+  entry.texs = new Array(uris.length).fill(null);
+  let loaded = 0;
+  const done = ()=>{
+    loaded++;
+    if(loaded >= uris.length) entry.ready = true;
+    if(VIEW3 && VIEW3.idx===forIdx) scheduleDraw();
   };
-  img.onerror = ()=>{ entry.failed = true; entry.ready = true; };
-  img.src = uri;
+  uris.forEach((uri, fi)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const gl = glState.gl; const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        entry.texs[fi] = t;
+        if(fi === 0) entry.tex = t;
+      }catch(e){ entry.failed = true; }
+      done();
+    };
+    img.onerror = done;
+    img.src = uri;
+  });
   return entry;
 }
 
+function pickTex(t, elapsed){
+  if(t.frames > 1 && t.period > 0){
+    const fi = Math.floor(elapsed / (t.period / t.frames)) % t.frames;
+    if(t.texs[fi]) return t.texs[fi];
+  }
+  if(t.tex) return t.tex;
+  for(let i=0;i<t.texs.length;i++) if(t.texs[i]) return t.texs[i];
+  return null;
+}
+
 function draw3D(){
-  if(!glState.ok || !VIEW3 || VIEW3.animMode) return;
+  if(!glState.ok || !VIEW3) return;
   const gl = glState.gl, cv = glState.canvas;
   const rect = cv.getBoundingClientRect();
   if(rect.width < 2 || rect.height < 2) return;
   const model = glState.models[VIEW3.idx] || (glState.models[VIEW3.idx] = buildModel(VIEW3.idx));
   if(!model || !model.groups.length) return;
+  const now = performance.now();
+  const elapsed = VIEW3.playing ? (now - VIEW3.t0) : VIEW3.frozenT;
+  let anyAnim = false;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(1, Math.round(rect.width*dpr)), h = Math.max(1, Math.round(rect.height*dpr));
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
@@ -672,8 +705,10 @@ function draw3D(){
   gl.activeTexture(gl.TEXTURE0);
   for(const g of model.groups){
     const t = getTex(g.tid, VIEW3.idx);
-    if(!t.tex) continue;
-    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    if(t.frames > 1) anyAnim = true;
+    const tex = pickTex(t, elapsed);
+    if(!tex) continue;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindBuffer(gl.ARRAY_BUFFER, g.vb);
     gl.enableVertexAttribArray(glState.aPos); gl.vertexAttribPointer(glState.aPos, 3, gl.SHORT, false, 14, 0);
     gl.enableVertexAttribArray(glState.aUV); gl.vertexAttribPointer(glState.aUV, 2, gl.UNSIGNED_SHORT, true, 14, 6);
@@ -682,6 +717,8 @@ function draw3D(){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
     gl.drawElements(gl.TRIANGLES, g.nq*6, gl.UNSIGNED_SHORT, 0);
   }
+  model.hasAnim = anyAnim;
+  if(anyAnim && VIEW3.playing) scheduleDraw();
 }
 
 function scheduleDraw(){
@@ -693,7 +730,7 @@ function scheduleDraw(){
   const cv = document.getElementById('mgl');
   if(!cv) return;
   cv.addEventListener('pointerdown', e=>{
-    if(!VIEW3 || VIEW3.animMode) return;
+    if(!VIEW3) return;
     drag = {x:e.clientX, y:e.clientY};
     try{ cv.setPointerCapture(e.pointerId); }catch(_){}
   });
@@ -709,7 +746,7 @@ function scheduleDraw(){
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
   cv.addEventListener('wheel', e=>{
-    if(!VIEW3 || VIEW3.animMode) return;
+    if(!VIEW3) return;
     e.preventDefault();
     VIEW3.zoom = Math.max(0.55, Math.min(4, VIEW3.zoom * Math.exp(-e.deltaY * 0.0012)));
     scheduleDraw();
@@ -722,22 +759,23 @@ function scheduleDraw(){
   window.addEventListener('resize', scheduleDraw);
 })();
 $('#mtog').addEventListener('click', ()=>{
-  const m = byIdx[curModal]; if(!m || !VIEW3) return;
-  const img = $('#mimg'), cv = $('#mgl');
-  if(!VIEW3.animMode){
-    if(!(m.anim && ANIMS[m.idx])) return;
-    VIEW3.animMode = true;
-    cv.hidden = true; img.style.display = '';
-    img.src = ANIMS[m.idx]; img.dataset.playing = '1'; img.dataset.anim = '1';
-    $('#mhint').textContent = '循环动画 · ' + m.frames + ' 帧 · 周期 ' + m.period + ' tick · 点击暂停';
-    $('#mtog').textContent = '3D 旋转';
-  } else {
-    VIEW3.animMode = false;
-    cv.hidden = false; img.style.display = 'none';
-    $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位';
+  if(!VIEW3) return;
+  const model = glState.models[VIEW3.idx];
+  if(!model || !model.hasAnim) return;
+  const now = performance.now();
+  if(VIEW3.playing){
+    VIEW3.frozenT = now - VIEW3.t0;
+    VIEW3.playing = false;
     $('#mtog').textContent = '播放动画';
-    draw3D();
+    $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位 · 动画已暂停';
+  } else {
+    VIEW3.t0 = now - VIEW3.frozenT;
+    VIEW3.playing = true;
+    $('#mtog').textContent = '暂停动画';
+    $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位 · 动画播放中';
+    scheduleDraw();
   }
+  scheduleDraw();
 });
 
 function renderModal(idx){
@@ -752,12 +790,20 @@ function renderModal(idx){
   const can3d = !!md && initGL();
   drag = null;
   if(can3d){
-    VIEW3 = {idx:m.idx, pitch:+md[1], yaw:+md[2], roll:+md[3], home:[+md[1],+md[2],+md[3]], zoom:1, animMode:false};
+    VIEW3 = {idx:m.idx, pitch:+md[1], yaw:+md[2], roll:+md[3], home:[+md[1],+md[2],+md[3]], zoom:1,
+             playing: false, t0: performance.now(), frozenT: 0};
     cv.hidden = false; img.style.display = 'none';
     img.dataset.anim = anim ? '1' : '0';
+    tog.hidden = true;
     $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位';
-    tog.hidden = !anim; tog.textContent = '播放动画';
     draw3D();
+    const hasAnim = !!(glState.models[m.idx] && glState.models[m.idx].hasAnim);
+    if(hasAnim){
+      VIEW3.playing = true; VIEW3.t0 = performance.now();
+      tog.hidden = false; tog.textContent = '暂停动画';
+      $('#mhint').textContent = '拖动旋转 · 滚轮缩放 · 双击复位 · 动画播放中';
+      scheduleDraw();
+    }
   } else {
     VIEW3 = null;
     cv.hidden = true; img.style.display = '';

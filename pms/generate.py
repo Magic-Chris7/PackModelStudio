@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 
 from .gather import gather
-from .mesh import encode_tex_uri
+from .mesh import encode_tex_anim, encode_tex_uri
 from .render_worker import init_worker, work
 from .sources import SourceError, make_pack
 from .taxonomy import CATS as _CATS, CAT_LABEL as _CAT_LABEL
@@ -276,14 +276,21 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
             raise SourceError('所有模型渲染失败')
 
         mesh_tex = {}
+        mesh_tex_anim = {}
         for k in sorted(mesh_used, key=lambda x: mesh_tex_ids.get(x, 0)):
-            if k in mesh_tex_ids:
-                try:
-                    uri = encode_tex_uri(tex, k)
-                except Exception:
-                    uri = None
-                if uri:
-                    mesh_tex[str(mesh_tex_ids[k])] = uri
+            if k not in mesh_tex_ids:
+                continue
+            tid = str(mesh_tex_ids[k])
+            try:
+                anim_tex = encode_tex_anim(tex, k) if cfg['want_anim'] else None
+                if anim_tex:
+                    mesh_tex_anim[tid] = anim_tex
+                    continue
+                uri = encode_tex_uri(tex, k)
+            except Exception:
+                uri = None
+            if uri:
+                mesh_tex[tid] = uri
 
         pack_meta = []
         for i, pk in enumerate(packs):
@@ -319,7 +326,8 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
         for k, v in (('__TITLE__', title), ('__SUBTITLE__', subtitle), ('__EYEBROW__', eyebrow),
                      ('__GENINFO__', geninfo), ('__PACKS__', jd(pack_meta)), ('__MODELS__', jd(raw_rows)),
                      ('__THUMBS__', jd(thumbs)), ('__ANIMS__', jd(anims)),
-                     ('__MESH__', jd(mesh_data)), ('__MESHTEX__', jd(mesh_tex))):
+                     ('__MESH__', jd(mesh_data)), ('__MESHTEX__', jd(mesh_tex)),
+                     ('__MESHTEXANIM__', jd(mesh_tex_anim))):
             out = out.replace(k, v)
 
         # ---- write output ----

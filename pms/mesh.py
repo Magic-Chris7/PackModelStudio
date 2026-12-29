@@ -56,9 +56,9 @@ def encode_mesh(quads, tex_id_map):
     return bytes(out)
 
 
-def encode_tex_uri(tex, key, max_size=512):
-    """Decode first frame of a texture key to a WebP data URI, capped at max_size px."""
-    arr = tex.frame(key, 0)
+def encode_tex_uri(tex, key, max_size=512, tick=0):
+    """Decode a texture key (at the given tick) to a WebP data URI, capped at max_size px."""
+    arr = tex.frame(key, tick)
     if arr is None or getattr(arr, 'size', 0) == 0:
         return None
     im = Image.fromarray(arr, 'RGBA')
@@ -75,3 +75,20 @@ def encode_tex_uri(tex, key, max_size=512):
         if b2.tell() < b.tell():
             b = b2
     return 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode('ascii')
+
+
+def encode_tex_anim(tex, key, max_frames=8, max_size=512):
+    """Animated texture -> {'p': period ticks, 'f': [WebP data URIs...]}; None if not animated."""
+    info = tex.anim_info(key)
+    if not info:
+        return None
+    n_native, period = info
+    n = max(2, min(int(max_frames), int(n_native)))
+    frames = []
+    for i in range(n):
+        tick = period * i / float(n)
+        uri = encode_tex_uri(tex, key, max_size=max_size, tick=tick)
+        if not uri:
+            return None
+        frames.append(uri)
+    return {'p': int(period), 'f': frames}
