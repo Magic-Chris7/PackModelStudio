@@ -126,7 +126,7 @@ PackModelStudio/
 ├─ main.py                 入口（GUI / PyInstaller 共用）
 ├─ build.py                PyInstaller 打包脚本
 ├─ requirements.txt
-├─ LICENSE                 MIT
+├─ LICENSE                 GPL-3.0
 ├─ 使用说明.txt             用户说明
 ├─ assets/                 app.ico / app.png
 └─ pms/                    核心代码
@@ -153,4 +153,4 @@ PackModelStudio/
 
 ## 许可
 
-[MIT](LICENSE)
+Copyright (C) 2026 Magic-Chris7。GNU GPL v3，见 [LICENSE](LICENSE)。
