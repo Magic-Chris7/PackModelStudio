@@ -1,0 +1,13 @@
+# 统一换行符由 Git 自动处理
+* text=auto
+
+# 二进制资源
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.zip binary
+*.jar binary
+*.exe binary

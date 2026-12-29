@@ -1,0 +1,6 @@
+# 运行依赖（Python 3.10+）
+numpy>=2.0
+Pillow>=10.0
+
+# 打包 EXE 时额外需要（可选）：
+# pyinstaller>=6.0
