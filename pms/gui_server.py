@@ -154,7 +154,7 @@ class App(object):
                         except Exception:
                             pass
                         if not cands:
-                            errors.append('不是资源包文件夹（找不到 pack.mcmeta 或 assets/）：%s' % os.path.basename(p))
+                            errors.append('不是资源包文件夹（缺少 pack.mcmeta 或 assets/）：%s' % os.path.basename(p))
                             continue
                     for c in cands:
                         r = self._add_one(c)
@@ -192,9 +192,9 @@ class App(object):
     def start_job(self, opt):
         with self.lock:
             if self.busy:
-                return False, '已有任务正在生成，请稍候'
+                return False, '正在生成，请稍候'
             if not self.packs:
-                return False, '请先放入至少一个资源包'
+                return False, '请先放入资源包'
             srcs = [(p['name'], p['path']) for p in self.packs]
             out_dir = self.output_dir or app_root()
             job = {
@@ -422,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not added and not errors:
                     pass
             elif not errors:
-                errors = ['只支持拖入 .zip / .jar 资源包文件：%s' % name]
+                errors = ['仅支持 .zip / .jar：%s' % name]
             st = app.state()
             st['added'] = added
             st['errors'] = errors

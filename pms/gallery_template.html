@@ -210,7 +210,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
   <div class="wrap">
     <span class="eyebrow"><i></i> __EYEBROW__</span>
     <h1>__TITLE__<small>__SUBTITLE__</small></h1>
-    <p class="lede">自动识别每个模型是 <b>3D 模型</b>（json <code>elements</code> 几何体或方块模型）还是 <b>2D 贴图</b>（layer 叠加的平面物品），并按对应方式渲染：3D 显示为立体模型，2D 显示为平面贴图 —— 互不混用；同时按内容归入 <b>物品 / 方块 / 实体 / 场景 / 特效 / 界面</b>。带逐帧动画贴图的模型以<b>循环动画</b>展示。</p>
+    <p class="lede"><b>3D 模型</b>立体渲染，<b>2D 贴图</b>平面展示；按 <b>物品 / 方块 / 实体 / 场景 / 特效 / 界面</b> 分类，动态模型循环播放。</p>
     <div class="stats" id="stats"></div>
     <div class="packrow" id="packrow"></div>
   </div>
@@ -221,18 +221,18 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
     <div class="row1">
       <div class="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9aa1c2" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
-        <input id="q" type="search" placeholder="搜索模型名称 / 模型 ID / 物品名 / 贴图…" autocomplete="off" spellcheck="false">
+        <input id="q" type="search" placeholder="搜索名称 / ID / 物品 / 贴图…" autocomplete="off" spellcheck="false">
         <kbd>/</kbd>
       </div>
       <div class="tabs" id="ktabs"></div>
       <div class="tabs" id="ctabs"></div>
       <div class="tabs" id="tabs"></div>
       <div class="switches">
-        <label class="sw" title="动态模型直接自动播放"><input type="checkbox" id="autoPlay"><span class="track"></span>自动播放动态</label>
+        <label class="sw" title="动态模型自动播放"><input type="checkbox" id="autoPlay"><span class="track"></span>自动播放动态</label>
         <select id="sort" title="排序">
           <option value="def">排序：默认</option>
           <option value="pack">排序：资源包</option>
-          <option value="cat">排序：分类（物品/方块/实体…）</option>
+          <option value="cat">排序：分类</option>
           <option value="name">排序：名称 A→Z</option>
           <option value="elems">排序：部件数 多→少</option>
         </select>
@@ -241,7 +241,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
     <div class="status">
       <span id="count"></span>
       <span class="spacer"></span>
-      <span class="live"><i></i>悬停动态卡片即播放循环动画</span>
+      <span class="live"><i></i>悬停动态卡片播放动画</span>
     </div>
   </div>
 </div>
@@ -249,16 +249,16 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
 <main>
   <div class="wrap">
     <div class="grid" id="grid"></div>
-    <div class="empty" id="empty"><b>没有匹配的模型</b>换个关键词，或清空筛选 / 切换资源包 / 类型试试。</div>
-    <div class="sentinel" id="sentinel"><div class="spin"></div><span id="sentTxt">滚动加载更多…</span></div>
+    <div class="empty" id="empty"><b>没有匹配的模型</b>换个关键词或清空筛选。</div>
+    <div class="sentinel" id="sentinel"><div class="spin"></div><span id="sentTxt">加载中…</span></div>
   </div>
 </main>
 
 <footer>
   <div class="wrap">
     <div><b>生成信息</b>：__GENINFO__<br>
-    识别规则：含 <code>elements</code>（含 parent 继承）→ 3D 模型；父级为 <code>block/*</code> → 3D 方块（自动拼立方体/交叉面）；否则按 <code>layer0..N</code> 贴图 → 2D 贴图。动态模型为 8 帧循环采样。</div>
-    <div><b>操作</b>：点击卡片查看详情与贴图 / 来源物品；<code>←</code> <code>→</code> 切换，<code>Esc</code> 关闭；按 <code>/</code> 搜索。</div>
+    识别规则：含 <code>elements</code> → 3D 模型；父级 <code>block/*</code> → 3D 方块；<code>layer0..N</code> → 2D 贴图；动态模型取 8 帧循环。</div>
+    <div><b>操作</b>：点击卡片看详情；<code>←</code> <code>→</code> 切换，<code>Esc</code> 关闭，<code>/</code> 搜索。</div>
   </div>
 </footer>
 
@@ -275,7 +275,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8}
       <div class="mid" id="mid"></div>
       <div class="tags" id="mtags"></div>
       <div class="mgrid" id="mgrid"></div>
-      <div class="msec"><div class="h">来源物品 / 触发方式（items 映射）</div><div class="vialine" id="mvia"></div></div>
+      <div class="msec"><div class="h">来源物品 / 触发方式</div><div class="vialine" id="mvia"></div></div>
       <div class="msec"><div class="h">使用贴图 <span id="mtexn"></span></div><div class="texlist" id="mtex"></div></div>
       <div class="msec"><div class="h">模型文件</div><div class="paths" id="mpaths"></div></div>
       <div class="mfoot">
@@ -327,12 +327,12 @@ const catN = {}; M.forEach(m=>{ catN[m.cat]=(catN[m.cat]||0)+1; });
 const statsEl = $('#stats');
 const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const statDefs = [
-  {n:(n3d+ncube), l:'3D 模型（elements 几何体 / 方块模型）', c:'#5b9cf0'},
-  {n:n2d, l:'2D 贴图（layer 拼接的平面物品）', c:'#b07cff'},
-  {n:(catN.item||0), l:'物品（武器 / 工具 / 穿戴 / 道具 / 图标等）', c:'#ffc65c'},
-  {n:(catN.block||0), l:'方块（方块模型 / 方块物品）', c:'#3cb8aa'},
-  {n:(catN.entity||0), l:'实体（NPC / 怪物 / 宠物 / 坐骑）', c:'#ff7a9c'},
-  {n:nAnim, l:'带循环动画（逐帧贴图）的模型', c:'#4fd6c4'},
+  {n:(n3d+ncube), l:'3D 模型', c:'#5b9cf0'},
+  {n:n2d, l:'2D 贴图', c:'#b07cff'},
+  {n:(catN.item||0), l:'物品', c:'#ffc65c'},
+  {n:(catN.block||0), l:'方块', c:'#3cb8aa'},
+  {n:(catN.entity||0), l:'实体', c:'#ff7a9c'},
+  {n:nAnim, l:'动态模型', c:'#4fd6c4'},
 ];
 statDefs.forEach((s,si)=>{const d=document.createElement('div'); d.className='stat'; d.style.setProperty('--sc',s.c);
   d.innerHTML='<div class="num">'+(reduced?s.n.toLocaleString():'0')+'</div><div class="lb">'+esc(s.l)+'</div>'; statsEl.appendChild(d);
@@ -485,7 +485,7 @@ function renderMore(){
 function updateSentinel(){
   const s=$('#sentinel');
   if(shown>=VIEW.length || !VIEW.length){ s.style.display='none'; }
-  else { s.style.display='flex'; $('#sentTxt').textContent='继续滚动加载剩余 '+(VIEW.length-shown).toLocaleString()+' 个…'; }
+  else { s.style.display='flex'; $('#sentTxt').textContent='继续加载剩余 '+(VIEW.length-shown).toLocaleString()+' 个…'; }
 }
 function renderAllVisible(){
   const keep=shown; grid.innerHTML=''; shown=0;
@@ -537,23 +537,22 @@ function renderModal(idx){
   img.src = anim ? ANIMS[m.idx] : THUMBS[m.idx];
   img.dataset.playing='1'; img.dataset.anim = anim?'1':'0';
   img.title = anim ? '点击暂停 / 播放' : '';
-  $('#mhint').textContent = anim ? ('循环动画 · '+m.frames+' 帧贴图 / 周期 '+m.period+' tick · 点击画面暂停')
-    : (m.kind===2 ? '2D 贴图 · 按 layer 叠加还原的平面物品' : '静态 3D 模型 · 取自模型自带 GUI 视角');
+  $('#mhint').textContent = anim ? ('循环动画 · '+m.frames+' 帧 · 周期 '+m.period+' tick · 点击暂停')
+    : (m.kind===2 ? '2D 贴图' : '3D 模型');
   $('#mtitle').textContent = m.name;
   $('#mid').textContent = m.id;
   const tags=[];
   const cc=catOf(m);
   const kcls = m.kind===0?'k3d':(m.kind===1?'kcube':'k2d');
-  tags.push('<span class="tag '+kcls+'">'+(m.kind===0?'3D 模型':(m.kind===1?'3D 方块模型':'2D 贴图'))+'</span>');
+  tags.push('<span class="tag '+kcls+'">'+(m.kind===0?'3D 模型':(m.kind===1?'3D 方块':'2D 贴图'))+'</span>');
   tags.push('<span class="tag" style="color:'+cc.c+';border-color:'+cc.c+'66;background:'+cc.c+'22">分类：'+cc.l+'</span>');
   tags.push('<span class="tag gold">'+esc(p.title)+'</span>');
   if(m.anim) tags.push('<span class="tag teal">动态 · '+m.frames+' 帧</span>'); else tags.push('<span class="tag">静态</span>');
   if(m.merged) tags.push('<span class="tag">合并 '+m.merged+' 个部件文件</span>');
   $('#mtags').innerHTML=tags.join('');
   const kv=[];
-  kv.push(['分类', cc.l]);
   if(m.kind===2){
-    kv.push(['类型','2D 贴图（平面）']);
+    kv.push(['类型','2D 贴图']);
     kv.push(['贴图尺寸', m.w? m.w+' × '+m.h+' px':'—']);
     kv.push(['贴图层数', m.texs.length]);
     kv.push(['渲染方式','layer0..N 叠加']);
@@ -562,7 +561,7 @@ function renderModal(idx){
   }else{
     kv.push(['几何体（elements）', m.elems]);
     kv.push(['使用贴图', m.texs.length]);
-    kv.push(['模型类型', m.kind===0?'elements 3D 模型':'方块模型（合成）']);
+    kv.push(['模型类型', m.kind===0?'3D 模型':'3D 方块（合成）']);
     kv.push(['动画帧数', m.anim ? m.frames : '—']);
     kv.push(['动画周期', m.anim ? (m.period+' tick · '+(m.period/20).toFixed(1)+'s') : '—']);
     kv.push(['资源包', p.file]);
@@ -570,20 +569,20 @@ function renderModal(idx){
   $('#mgrid').innerHTML=kv.map(k=>'<div class="kv"><div class="k">'+esc(k[0])+'</div><div class="v">'+esc(k[1])+'</div></div>').join('');
   const viaEl=$('#mvia');
   if(m.via){ viaEl.innerHTML=m.via.split(' · ').map(s=>'<span class="vchip">'+esc(s)+'</span>').join(''); }
-  else { viaEl.innerHTML='<span class="vchip" style="opacity:.6;border-style:dashed">未在 items 定义中直接引用（由实体 / 展示 / 内部叠加使用）</span>'; }
+  else { viaEl.innerHTML='<span class="vchip" style="opacity:.6;border-style:dashed">未在 items 中直接引用</span>'; }
   $('#mtexn').textContent='（'+m.texs.length+'）';
   $('#mtex').innerHTML=m.texs.map(t=>'<span class="tex'+(m.anim?' an':'')+'">'+esc(t)+'</span>').join('') || '<span class="tex">—</span>';
   $('#mpaths').innerHTML=m.files.map(f=>'<div>'+esc(f)+'</div>').join('') || '<div>—</div>';
   const vi=VIEW.findIndex(x=>x.idx===idx);
-  $('#mnum').textContent = vi>=0 ? ((vi+1)+' / '+VIEW.length.toLocaleString()+' · 当前筛选内') : (VIEW.length.toLocaleString()+' 个结果');
+  $('#mnum').textContent = vi>=0 ? ((vi+1)+' / '+VIEW.length.toLocaleString()) : (VIEW.length.toLocaleString()+' 个结果');
   $('#mprev2').disabled = vi<=0;
   $('#mnext2').disabled = vi<0 || vi>=VIEW.length-1;
 }
 $('#mimg').addEventListener('click', ()=>{
   const m=byIdx[curModal]; if(!m || !m.anim || !ANIMS[m.idx]) return;
   const img=$('#mimg');
-  if(img.dataset.playing==='1'){ img.src=THUMBS[m.idx]; img.dataset.playing='0'; $('#mhint').textContent='已暂停 · 点击画面继续播放'; }
-  else { img.src=ANIMS[m.idx]; img.dataset.playing='1'; $('#mhint').textContent='循环动画 · '+m.frames+' 帧贴图 · 点击画面暂停'; }
+  if(img.dataset.playing==='1'){ img.src=THUMBS[m.idx]; img.dataset.playing='0'; $('#mhint').textContent='已暂停 · 点击继续'; }
+  else { img.src=ANIMS[m.idx]; img.dataset.playing='1'; $('#mhint').textContent='循环动画 · '+m.frames+' 帧 · 点击暂停'; }
 });
 function step(d){
   const vi=VIEW.findIndex(x=>x.idx===curModal);

@@ -109,7 +109,7 @@ def gather(packs, tex, merge_parts=True, log=None):
                     reg[mid] = d
                     where[mid] = (pi, n)
 
-    lg('扫描到模型 JSON %d 个，来自 %d 个资源包' % (len(reg), n_packs))
+    lg('模型 JSON %d 个，来自 %d 个资源包' % (len(reg), n_packs))
 
     res_cache = {}
 
@@ -202,7 +202,7 @@ def gather(packs, tex, merge_parts=True, log=None):
             c2d[mid] = {'kind': '2d', 'layers': layers, 'used': layers}
             kind_of[mid] = '2d'
 
-    lg('解析出候选：3D 元素模型 %d · 3D 方块模型 %d · 2D 贴图 %d' % (len(c3d), len(ccube), len(c2d)))
+    lg('候选：3D %d · 3D 方块 %d · 2D %d' % (len(c3d), len(ccube), len(c2d)))
 
     # ---------- skip pure templates ----------
     def has_concrete_child(mid):
@@ -221,7 +221,7 @@ def gather(packs, tex, merge_parts=True, log=None):
                 kind_of.pop(mid, None)
                 dropped += 1
     if dropped:
-        lg('跳过模板 / 基类模型 %d 个（仅被其它模型 parent 引用）' % dropped)
+        lg('跳过纯模板 %d 个' % dropped)
 
     # ---------- merge ModelEngine-style part folders ----------
     merged = []   # entries built from merged parts
@@ -275,7 +275,7 @@ def gather(packs, tex, merge_parts=True, log=None):
                            'elems': elems, 'rot': rot or [22.5, 135.0, 0.0],
                            'display': display, 'merged': len(members)})
         if merged:
-            lg('合并 ModelEngine 风格部件文件夹 %d 个（%d 个部件 JSON）' % (len(merged), sum(m['merged'] for m in merged)))
+            lg('合并 ModelEngine 部件 %d 组（%d 个 JSON）' % (len(merged), sum(m['merged'] for m in merged)))
 
     # ---------- build plans ----------
     plans = []

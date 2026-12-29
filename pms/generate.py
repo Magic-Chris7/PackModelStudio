@@ -92,7 +92,7 @@ def _render_all(plans, cfg, progress, log):
             state['last'] = time.time()
             d = state['done']
         if progress and (d % 4 == 0 or d == total):
-            progress('render', d, total, '渲染模型缩略图 %d / %d' % (d, total))
+            progress('render', d, total, '渲染缩略图 %d / %d' % (d, total))
 
     def on_ok(res):
         report(res)
@@ -124,7 +124,7 @@ def _render_all(plans, cfg, progress, log):
         if stalled:
             with rlock:
                 done = state['done']
-            log('渲染进程 %.0f 秒无进展，终止多进程并改用单进程继续剩余 %d 个模型' % (stall_limit, total - done))
+            log('渲染卡住 %.0f 秒，改用单进程继续剩余 %d 个' % (stall_limit, total - done))
             pool.terminate()
             pool.join()
         else:
@@ -185,16 +185,16 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
     if opt.get('auto_vanilla', True) and not vanilla:
         vanilla = find_vanilla_jars()
     if vanilla:
-        lg('原版贴图兜底：%s' % ', '.join(os.path.basename(v) for v in vanilla))
+        lg('原版贴图：%s' % ', '.join(os.path.basename(v) for v in vanilla))
     pg('gather', 0, 1, '索引贴图与解析模型…')
     tex = TexStore(packs, vanilla, on_log=lg)
-    lg('贴图索引 %d 张，动画贴图 %d 张' % (len(tex.tex_index), len(tex.meta)))
+    lg('贴图 %d 张，动态贴图 %d 张' % (len(tex.tex_index), len(tex.meta)))
 
     # ---- gather / classify ----
     plans = gather(packs, tex, merge_parts=opt.get('merge_parts', True), log=lg)
     if not plans:
-        raise SourceError('没有在该资源包中找到任何模型（3D / 2D）')
-    pg('gather', 1, 1, '解析模型完成：共 %d 个' % len(plans))
+        raise SourceError('未找到任何模型')
+    pg('gather', 1, 1, '解析完成：共 %d 个模型' % len(plans))
 
     # ---- render ----
     tmpdir = tempfile.mkdtemp(prefix='pms_')
@@ -215,9 +215,9 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
         'workers': int(opt.get('workers', 0) or 0),
     }
     try:
-        pg('render', 0, len(plans), '渲染模型缩略图 0 / %d' % len(plans))
+        pg('render', 0, len(plans), '渲染缩略图 0 / %d' % len(plans))
         results = _render_all(plans, cfg, progress, lg)
-        pg('render', len(plans), len(plans), '模型渲染完成')
+        pg('render', len(plans), len(plans), '渲染完成')
 
         # ---- build data ----
         pg('pack', 0, 1, '封装 HTML…')
@@ -259,7 +259,7 @@ def generate(sources, output_dir=None, output_name=None, options=None, progress=
             lg('渲染失败 %d 个：%s' % (len(failed), '; '.join('%s (%s)' % f for f in failed[:8])))
 
         if not raw_rows:
-            raise SourceError('所有模型都渲染失败，无法生成图鉴')
+            raise SourceError('所有模型渲染失败')
 
         pack_meta = []
         for i, pk in enumerate(packs):

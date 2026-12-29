@@ -180,7 +180,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
   </div>
   <div>
     <h1>PackModelStudio <small>v1.0</small></h1>
-    <p>Minecraft 资源包 3D / 2D 模型图鉴生成器 · 放入资源包，一键生成可浏览的 HTML 图鉴</p>
+    <p>Minecraft 资源包 3D / 2D 模型图鉴生成器 · 放入资源包，一键生成 HTML</p>
   </div>
   <div class="sp"></div>
   <button class="ghost" id="quit">退出</button>
@@ -194,7 +194,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
       </svg>
     </div>
     <div class="t">把资源包拖到这里</div>
-    <div class="s">支持 .zip / .jar 资源包文件，可一次放入多个 · 选择文件夹时可直接选中资源包目录（或包含多个资源包的父目录）</div>
+    <div class="s">支持 .zip / .jar（可多选）与已解压文件夹</div>
     <div class="btns">
       <button class="btn primary" id="btnFiles">选择资源包文件</button>
       <button class="btn" id="btnFolder">选择资源包文件夹</button>
@@ -202,7 +202,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
   </section>
 
   <section class="panel" id="packsPanel" hidden>
-    <div class="ph"><span>已放入的资源包</span><span class="mut" id="packSum"></span><span class="sp"></span><button class="link" id="btnClear">清空列表</button></div>
+    <div class="ph"><span>资源包</span><span class="mut" id="packSum"></span><span class="sp"></span><button class="link" id="btnClear">清空</button></div>
     <div id="packs"></div>
   </section>
 
@@ -212,19 +212,19 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
         <div class="k">输出位置</div>
         <div class="v" id="outPath">—</div>
       </div>
-      <button class="btn sm" id="btnOut">更改目录</button>
+      <button class="btn sm" id="btnOut">更改</button>
     </div>
     <div class="optrow">
-      <label class="sw" title="逐帧动画贴图会渲染成 8 帧循环动画 WebP"><input type="checkbox" id="optAnim" checked><span class="track"></span>渲染动态模型（逐帧动画）</label>
-      <label class="sw" title="ModelEngine 风格：一个模型由同名文件夹下的多个部件 JSON 组成"><input type="checkbox" id="optMerge" checked><span class="track"></span>合并 ModelEngine 多部件模型</label>
+      <label class="sw" title="为动态贴图生成 8 帧循环动画"><input type="checkbox" id="optAnim" checked><span class="track"></span>渲染动态模型</label>
+      <label class="sw" title="合并同名文件夹下的部件 JSON（ModelEngine 风格）"><input type="checkbox" id="optMerge" checked><span class="track"></span>合并 ModelEngine 部件</label>
     </div>
     <div class="note" id="vanNote"></div>
   </section>
 
   <div class="go">
     <button class="goBtn" id="btnGen" disabled>
-      <span class="goT" id="goT">一键生成图鉴 HTML</span>
-      <span class="goS" id="goS">自动区分 3D 模型 / 3D 方块 / 2D 贴图，3D 立体渲染、2D 平面贴图，互不混淆</span>
+      <span class="goT" id="goT">生成图鉴 HTML</span>
+      <span class="goS" id="goS">自动区分 3D 模型 / 3D 方块 / 2D 贴图</span>
     </button>
   </div>
 
@@ -247,7 +247,7 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
     <div class="racts">
       <button class="btn primary" id="btnOpen">打开图鉴</button>
       <button class="btn" id="btnReveal">打开所在文件夹</button>
-      <button class="btn" id="btnAgain">继续添加资源包</button>
+      <button class="btn" id="btnAgain">继续添加</button>
     </div>
   </section>
 
@@ -260,11 +260,11 @@ footer code{font:11.5px ui-monospace,Consolas,monospace;color:#9fb0d8;background
 </main>
 
 <footer>
-  <b>识别规则</b>：模型 JSON（含 parent 继承）内有 <code>elements</code> 几何体 → <b>3D 模型</b>；父级为 <code>block/*</code> 的方块模型 → <b>3D 方块</b>（自动拼立方体 / 交叉面）；其余用 <code>layer0..N</code> 贴图拼出的 → <b>2D 贴图</b>。带 <code>.png.mcmeta</code> 动画的贴图会渲染成循环动画。<br>
-  <b>说明</b>：生成的 HTML 为单文件、图片全部内嵌，可离线打开或直接分享；本窗口仅是软件自己的操作界面（只监听本机 127.0.0.1），关闭窗口即退出软件。
+  <b>识别规则</b>：含 <code>elements</code> → 3D 模型；父级 <code>block/*</code> → 3D 方块；<code>layer0..N</code> → 2D 贴图；带 <code>.png.mcmeta</code> 的贴图生成循环动画。<br>
+  <b>说明</b>：生成单个离线 HTML，图片全部内嵌；关闭本窗口即退出。
 </footer>
 
-<div class="upmask" id="upmask"><div class="upbox"><div class="spin"></div><div class="tt" id="upT">正在导入资源包…</div><div class="ss" id="upS"></div></div></div>
+<div class="upmask" id="upmask"><div class="upbox"><div class="spin"></div><div class="tt" id="upT">正在导入…</div><div class="ss" id="upS"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -310,21 +310,21 @@ function render(st){
   $('#outPath').textContent = st.output_dir || ('默认（与 EXE 同目录）：' + st.default_out);
   const vn = st.vanilla || [];
   $('#vanNote').textContent = vn.length
-    ? ('已检测到原版客户端 Jar（贴图兜底）：' + vn.join('、'))
-    : '未检测到原版客户端 Jar：仅使用资源包自带贴图（缺少的原版贴图会以灰色占位显示）';
+    ? ('原版贴图：' + vn.join('、'))
+    : '原版贴图：未找到客户端 Jar（缺失贴图显示为灰色占位）';
   const has = packs.length > 0;
   const btn = $('#btnGen');
   btn.disabled = !has || !!st.busy;
   btn.classList.toggle('busy', !!st.busy);
-  $('#goT').textContent = st.busy ? '正在生成图鉴，请稍候…' : '一键生成图鉴 HTML';
-  $('#goS').textContent = st.busy ? '正在解析模型并渲染缩略图，进度见下方' : '自动区分 3D 模型 / 3D 方块 / 2D 贴图，3D 立体渲染、2D 平面贴图，互不混淆';
+  $('#goT').textContent = st.busy ? '正在生成…' : '生成图鉴 HTML';
+  $('#goS').textContent = st.busy ? '解析模型并渲染缩略图，进度见下方' : '自动区分 3D 模型 / 3D 方块 / 2D 贴图';
   if(st.busy){ $('#resPanel').hidden = true; $('#errPanel').hidden = true; }
   bindRm();
 }
 function bindRm(){
   document.querySelectorAll('[data-rm]').forEach(b => {
     b.onclick = async () => {
-      if(ST.busy){ toast('正在生成中，暂不能修改列表', 'bad'); return; }
+      if(ST.busy){ toast('正在生成，无法修改列表', 'bad'); return; }
       const st = await post('/api/remove', {path: b.getAttribute('data-rm')});
       render(st);
     };
@@ -399,32 +399,32 @@ async function refresh(){
 
 /* ---------- actions ---------- */
 $('#btnFiles').onclick = async () => {
-  if(ST && ST.busy){ toast('正在生成中，请稍候', 'bad'); return; }
+  if(ST && ST.busy){ toast('正在生成，请稍候', 'bad'); return; }
   try{
     const st = await post('/api/pick_files', {});
     render(st);
     if(st.errors && st.errors.length) toast(st.errors[0], 'bad');
-    else if(st.added && st.added.length) toast('已添加 ' + st.added.length + ' 个资源包', 'good');
+    else if(st.added && st.added.length) toast('已添加 ' + st.added.length + ' 个', 'good');
   }catch(e){ toast('打开文件选择框失败：' + e, 'bad'); }
 };
 $('#btnFolder').onclick = async () => {
-  if(ST && ST.busy){ toast('正在生成中，请稍候', 'bad'); return; }
+  if(ST && ST.busy){ toast('正在生成，请稍候', 'bad'); return; }
   try{
     const st = await post('/api/pick_folder', {});
     render(st);
     if(st.errors && st.errors.length) toast(st.errors[0], 'bad');
-    else if(st.added && st.added.length) toast('已添加 ' + st.added.length + ' 个资源包', 'good');
+    else if(st.added && st.added.length) toast('已添加 ' + st.added.length + ' 个', 'good');
   }catch(e){ toast('打开文件夹选择框失败：' + e, 'bad'); }
 };
 $('#btnOut').onclick = async () => {
-  if(ST && ST.busy){ toast('正在生成中，请稍候', 'bad'); return; }
+  if(ST && ST.busy){ toast('正在生成，请稍候', 'bad'); return; }
   try{
     const st = await post('/api/pick_output', {});
     render(st);
   }catch(e){ toast('选择输出目录失败：' + e, 'bad'); }
 };
 $('#btnClear').onclick = async () => {
-  if(ST && ST.busy){ toast('正在生成中，请稍候', 'bad'); return; }
+  if(ST && ST.busy){ toast('正在生成，请稍候', 'bad'); return; }
   const st = await post('/api/clear', {});
   render(st);
 };
@@ -442,7 +442,7 @@ $('#btnGen').onclick = async () => {
 };
 $('#btnOpen').onclick = async () => {
   const r = await post('/api/open', {path: ST && ST.job && ST.job.result ? ST.job.result.out : ''});
-  if(!r.ok) toast('打开失败，请手动双击 HTML 文件', 'bad');
+  if(!r.ok) toast('打开失败，请手动双击 HTML', 'bad');
 };
 $('#btnReveal').onclick = async () => {
   const out = ST && ST.job && ST.job.result ? ST.job.result.out : '';
@@ -469,14 +469,14 @@ document.addEventListener('dragleave', e => {
 document.addEventListener('drop', async e => {
   if(!(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)) return;
   e.preventDefault(); drop.classList.remove('hot');
-  if(ST && ST.busy){ toast('正在生成中，请稍候', 'bad'); return; }
+  if(ST && ST.busy){ toast('正在生成，请稍候', 'bad'); return; }
   const files = Array.from(e.dataTransfer.files).filter(f => /\.(zip|jar)$/i.test(f.name));
-  if(!files.length){ toast('请拖入 .zip / .jar 资源包文件（文件夹请用「选择资源包文件夹」按钮）', 'bad'); return; }
+  if(!files.length){ toast('请拖入 .zip / .jar 文件（文件夹请点「选择资源包文件夹」）', 'bad'); return; }
   const mask = $('#upmask'); mask.classList.add('on');
   let addedN = 0, errs = [];
   for(let i=0;i<files.length;i++){
     const f = files[i];
-    $('#upT').textContent = '正在导入资源包 ' + (i+1) + ' / ' + files.length;
+    $('#upT').textContent = '正在导入 ' + (i+1) + ' / ' + files.length;
     $('#upS').textContent = f.name;
     try{
       const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), {method:'POST', body: f});
@@ -487,7 +487,7 @@ document.addEventListener('drop', async e => {
     }catch(err){ errs.push(f.name + '：上传失败'); }
   }
   mask.classList.remove('on');
-  if(errs.length) toast(errs[0], 'bad'); else if(addedN) toast('已导入 ' + addedN + ' 个资源包', 'good');
+  if(errs.length) toast(errs[0], 'bad'); else if(addedN) toast('已导入 ' + addedN + ' 个', 'good');
 });
 
 /* ---------- heartbeat & unload ---------- */
