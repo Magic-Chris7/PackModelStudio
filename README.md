@@ -155,6 +155,10 @@ PackModelStudio/
 - 详情页 3D 旋转依赖 WebGL；不支持时自动退回静态图。
 - 不启动游戏或服务端；EXE 未签名，首次运行可能被 SmartScreen 提示。
 
+## 赞助
+
+如果这个项目对你有帮助，欢迎通过 [爱发电](https://ifdian.net/a/Magic_Chris) 支持作者：https://ifdian.net/a/Magic_Chris
+
 ## 许可
 
 Copyright (C) 2026 Magic-Chris7。GNU GPL v3，见 [LICENSE](LICENSE)。
